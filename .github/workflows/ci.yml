@@ -1,0 +1,24 @@
+name: Local demo checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and API tests
+        run: python -m unittest -v
+      - name: Python syntax
+        run: python -m py_compile app.py identity_analysis.py test_api.py test_app.py test_identity_analysis.py
+      - name: Frontend script syntax
+        run: python -c "from pathlib import Path; s=Path('index.html').read_text(); Path('/tmp/ui.js').write_text(s.split('<script>',1)[1].split('</script>',1)[0])" && node --check /tmp/ui.js
