@@ -32,7 +32,8 @@ Health, overview, events, findings, detection catalogue, ingestion, identity inv
 - `python -m py_compile app.py identity_analysis.py test_api.py test_app.py test_identity_analysis.py`: passed.
 - Extracted inline browser script and ran `node --check`: passed.
 - `git diff --check`: passed.
-- Live server startup and HTTP smoke check: passed in local preview; earlier sample ingestion accepted 7 events and generated 3 findings.
+- GitHub Actions run 48136525449: passed all unit/API, Python syntax and frontend JavaScript syntax checks. GitHub emitted an upstream action Node.js 20 deprecation warning; the runner forced Node.js 24.
+- Live server startup and HTTP smoke check: passed in local preview; sample ingestion accepted 7 events and generated 3 findings.
 
 No line coverage measurement, frontend component tests, E2E browser workflow, static security lint, dependency scan, container scan, or external security review was run. Therefore no vulnerability-free claim is made.
 
