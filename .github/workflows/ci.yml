@@ -1,24 +1,101 @@
-name: Local demo checks
+name: CloudSentinel Quality & Security Gates
+
 on:
   push:
+    branches: ["main", "arena/**"]
   pull_request:
-  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  test:
+  backend-gates:
+    name: Backend (Ruff, Mypy, Bandit, pip-audit, Alembic, Pytest >=80%)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cloudsentinel
+          POSTGRES_PASSWORD: ci_ephemeral_test_password
+          POSTGRES_DB: cloudsentinel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install -r requirements.lock
+          pip install --no-build-isolation -e ".[dev]"
+      - name: Ruff lint
+        working-directory: backend
+        run: ruff check app tests
+      - name: Mypy strict type-check
+        working-directory: backend
+        run: mypy app
+      - name: Bandit SAST scan
+        working-directory: backend
+        run: bandit -r app -ll -q
+      - name: pip-audit dependency vulnerability scan
+        working-directory: backend
+        run: pip-audit -r requirements.lock
+      - name: Alembic migration upgrade/downgrade verification (PostgreSQL 16)
+        working-directory: backend
+        env:
+          CLOUDSENTINEL_DATABASE_URL: postgresql+psycopg://cloudsentinel:ci_ephemeral_test_password@127.0.0.1:5432/cloudsentinel_test
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Pytest suite with >=80% coverage threshold
+        working-directory: backend
+        run: pytest --cov=app --cov-fail-under=80 --cov-report=term-missing -v
+
+  frontend-and-e2e:
+    name: Frontend (TypeScript, ESLint, npm audit, Vitest, Build, Playwright E2E)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Unit and API tests
-        run: python -m unittest -v
-      - name: Python syntax
-        run: python -m py_compile app.py identity_analysis.py test_api.py test_app.py test_identity_analysis.py
-      - name: Frontend script syntax
-        run: python -c "from pathlib import Path; s=Path('index.html').read_text(); Path('/tmp/ui.js').write_text(s.split('<script>',1)[1].split('</script>',1)[0])" && node --check /tmp/ui.js
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies & audit
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --audit-level=moderate
+      - name: TypeScript, ESLint, Vitest, and Production Build
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npm run lint
+          npm test
+          npm run build
+      - name: Run Playwright Chromium 12-Step E2E Suite
+        run: |
+          python -m pip install -r backend/requirements.lock
+          cd backend && alembic upgrade head && python -m app.workers.cli seed-demo
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          cd ../frontend
+          npx playwright install --with-deps chromium
+          BACKEND_INTERNAL_URL=http://127.0.0.1:8000 npm run start &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3000/api/v1/health/ready >/dev/null && break
+            sleep 1
+          done
+          npx playwright test

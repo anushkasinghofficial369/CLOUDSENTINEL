@@ -1,0 +1,92 @@
+# Versioned Security Framework & OCSF Reference Mappings
+schema_version: "cloudsentinel.mappings/v1"
+updated_at: "2026-12-08"
+
+ocsf:
+  version: "1.1.0"
+  reference_url: "https://schema.ocsf.io/1.1.0"
+  supported_classes:
+    - class_uid: 3002
+      class_name: "Authentication"
+      category_uid: 3
+      category_name: "Identity & Access Management"
+      mapped_cloudtrail_events:
+        - "ConsoleLogin"
+        - "CheckMfa"
+        - "AssumeRole"
+        - "AssumeRoleWithSAML"
+        - "AssumeRoleWithWebIdentity"
+    - class_uid: 3001
+      class_name: "Account Change"
+      category_uid: 3
+      category_name: "Identity & Access Management"
+      mapped_cloudtrail_events:
+        - "CreateUser"
+        - "DeleteUser"
+        - "CreateAccessKey"
+        - "DeleteAccessKey"
+        - "UpdateAccessKey"
+        - "CreateLoginProfile"
+        - "UpdateLoginProfile"
+    - class_uid: 3005
+      class_name: "User Access Management"
+      category_uid: 3
+      category_name: "Identity & Access Management"
+      mapped_cloudtrail_events:
+        - "AttachUserPolicy"
+        - "AttachRolePolicy"
+        - "AttachGroupPolicy"
+        - "DetachUserPolicy"
+        - "DetachRolePolicy"
+        - "PutUserPolicy"
+        - "PutRolePolicy"
+        - "PutGroupPolicy"
+        - "CreatePolicyVersion"
+        - "SetDefaultPolicyVersion"
+        - "UpdateAssumeRolePolicy"
+    - class_uid: 6003
+      class_name: "API Activity"
+      category_uid: 6
+      category_name: "Application Activity"
+      fallback_for_unmapped_management_events: true
+
+mitre_attack_cloud:
+  matrix_version: "16.1"
+  reference_url: "https://attack.mitre.org/matrices/enterprise/cloud/"
+  techniques:
+    T1078.004:
+      name: "Valid Accounts: Cloud Accounts"
+      tactics: ["Initial Access", "Defense Evasion", "Persistence", "Privilege Escalation"]
+    T1098:
+      name: "Account Manipulation"
+      tactics: ["Persistence", "Privilege Escalation"]
+    T1098.001:
+      name: "Account Manipulation: Additional Cloud Credentials"
+      tactics: ["Persistence", "Privilege Escalation"]
+    T1098.003:
+      name: "Account Manipulation: Additional Cloud Roles"
+      tactics: ["Persistence", "Privilege Escalation"]
+    T1110:
+      name: "Brute Force"
+      tactics: ["Credential Access"]
+    T1110.003:
+      name: "Brute Force: Password Spraying"
+      tactics: ["Credential Access"]
+    T1199:
+      name: "Trusted Relationship"
+      tactics: ["Initial Access"]
+    T1484.001:
+      name: "Domain or Tenant Policy Modification: Group Policy Modification"
+      tactics: ["Defense Evasion", "Privilege Escalation"]
+    T1530:
+      name: "Data from Cloud Storage"
+      tactics: ["Collection"]
+    T1550.001:
+      name: "Use Alternate Authentication Material: Application Access Token"
+      tactics: ["Defense Evasion", "Lateral Movement"]
+    T1562.007:
+      name: "Impair Defenses: Disable or Modify Cloud Firewall"
+      tactics: ["Defense Evasion"]
+    T1562.008:
+      name: "Impair Defenses: Disable or Modify Cloud Logs"
+      tactics: ["Defense Evasion"]

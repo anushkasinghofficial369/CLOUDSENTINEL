@@ -1,13 +1,45 @@
-# Running and deployment safety
+# Deployment & Local Operations Guide
 
-## Local use
+## 1. Single-Command Docker Compose Deployment (Recommended)
 
-```sh
-python app.py
-# http://localhost:8000
+`docker-compose.yml` runs **PostgreSQL 16** (bound to `127.0.0.1:5432` only, never exposed publicly), the non-root **FastAPI backend** (`127.0.0.1:8000` with automatic `alembic upgrade head` healthcheck), and the non-root **Next.js frontend** (`3000` proxying `/api/v1/*` internally to `http://backend:8000`).
+
+```bash
+cp .env.example .env
+# Generate strong secrets before starting:
+#   python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build -d
 ```
 
-Python 3.11+, no external packages required. `PORT` selects the listener port and `CLOUDSENTINEL_DB` selects the SQLite file. Since the server binds `0.0.0.0` for the Arena preview, any environment routing to it can reach unauthenticated write endpoints. Use only the isolated preview/local environment and do not publish this build.
+To seed the non-production synthetic demonstration dataset inside Docker:
+```bash
+docker compose exec backend python -m app.workers.cli seed-demo
+```
 
-## Public deployment status
-No production Docker image, PostgreSQL service, TLS, authentication, migration system, reverse proxy, secret management, deployment pipeline, or public domain provisioning is present. A public deployment must not be made from this version. Before deployment implement authentication/RBAC/CSRF, authorization and tenant tests, production database and migrations, TLS and network boundaries, rate limiting, structured safe logging, backups/retention, vulnerability scanning, and operational monitoring.
+---
+
+## 2. Local Native Development (Without Docker)
+
+```bash
+./scripts/bootstrap_demo.sh
+
+# Terminal 1 — FastAPI API Server
+cd backend
+../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Terminal 2 — Next.js Web Console
+cd frontend
+npm ci
+npm run dev -- --hostname 0.0.0.0 --port 3000
+```
+
+---
+
+## 3. Production Hardening Checklist
+
+When deploying to production (`CLOUDSENTINEL_ENVIRONMENT=production`):
+1. Terminate TLS 1.2+/1.3 at an ingress load balancer or reverse proxy (Nginx / ALB / Caddy).
+2. Set `CLOUDSENTINEL_COOKIE_SECURE=true` and provide a cryptographically random `CLOUDSENTINEL_SECRET_KEY` (`>= 32` chars). Startup fails closed if either requirement is unmet.
+3. Point `CLOUDSENTINEL_DATABASE_URL` to managed or dedicated PostgreSQL 16+ with encrypted storage and automated backups (SQLite is rejected in `production` mode).
+4. Keep `CLOUDSENTINEL_SEED_DEMO_ON_STARTUP=false` and initialize the first administrator via the one-time `/api/v1/auth/bootstrap` flow.
+5. Configure `CLOUDSENTINEL_CORS_ORIGINS` strictly to your HTTPS console origin.
