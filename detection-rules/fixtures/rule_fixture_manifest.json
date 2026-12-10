@@ -1,0 +1,29 @@
+{
+  "description": "Rule-by-rule positive, negative, and edge-case validation fixtures used alongside backend/tests/integration/test_detection_catalogue.py",
+  "rules_covered": [
+    "CS-AWS-CT-001",
+    "CS-AWS-CT-002",
+    "CS-AWS-CT-003",
+    "CS-AWS-CT-004",
+    "CS-AWS-CT-005",
+    "CS-AWS-CT-006",
+    "CS-AWS-CT-007",
+    "CS-AWS-CT-008",
+    "CS-AWS-CT-009",
+    "CS-AWS-IAM-010"
+  ],
+  "edge_cases": [
+    {
+      "case": "ConsoleLogin with missing additionalEventData.MFAUsed",
+      "expected": "mfa_authenticated normalized to 'unknown'; CS-AWS-CT-002 does NOT falsely claim MFA was disabled"
+    },
+    {
+      "case": "Duplicate CloudTrail eventId re-ingested in subsequent batch",
+      "expected": "Deduplicated via stable SHA-256 event fingerprint; zero duplicate findings created"
+    },
+    {
+      "case": "IAM policy with explicit Deny overriding AdministratorAccess Allow",
+      "expected": "Bounded policy evaluator resolves effective Deny; CS-AWS-IAM-010 does NOT trigger"
+    }
+  ]
+}

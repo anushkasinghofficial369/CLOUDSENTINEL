@@ -1,19 +1,21 @@
-# Threat model
+# CloudSentinel Threat Model & Security Controls
 
-## Scope and trust boundaries
-The implemented service accepts analyst-uploaded JSON through a browser, parses it in the same process, and persists selected normalized fields and sanitized evidence in a local SQLite file. The browser and HTTP clients are outside the service boundary; the local file and database are trusted-host assets. This build is explicitly a single-user local demonstrator, not hardened for hostile network exposure.
+## 1. Assets Protected
+1. **User Credentials & Active Sessions**: Analyst passwords, session tokens, and CSRF tokens.
+2. **Workspace Security Telemetry**: Uploaded CloudTrail/OCSF events, IAM posture snapshots, investigation notes, and exported reports.
+3. **Optional AWS Account Access**: Read-only Boto3 calls when an administrator explicitly opts in.
 
-## Assets
-Imported event evidence, principal identifiers, analyst finding status, audit activity, and database integrity.
+## 2. Trust Boundaries & Mitigations
 
-## Threats and controls in this build
-- Malformed/untrusted JSON: JSON parser, object checks, required timestamp/name validation, payload/record limits, bounded error text; files are never executed.
-- Duplicate event replay: stable event identifier or canonical content hash and unique constraints.
-- Credential/secret leakage: recursive evidence redaction for sensitive key names; no cloud credentials are collected. Redaction is not a guarantee against every provider-specific secret field.
-- Cross-site script injection in UI values: dynamic text is HTML-escaped before interpolation.
-- Browser framing/sniffing: X-Frame-Options DENY and nosniff headers.
-- Unauthorized access / CSRF / cross-workspace access: **not mitigated**; no authentication or workspace model exists. Keep local, do not expose to untrusted users.
-- Resource exhaustion: 5 MiB request cap and 20,000 event cap; synchronous processing can still be CPU-intensive.
-
-## Out of scope / required before production
-Authentication, secure sessions, CSRF defense, RBAC, tenant boundaries, CORS policy, TLS termination, rate limits, secure deployment, schema migrations, retention/deletion, backup, dependency scanning, comprehensive secret detection, audit integrity guarantees, and incident response procedures. No AWS connection or remediation API is present.
+| Threat / Vector | Concrete Control Implemented | Verification |
+| :--- | :--- | :--- |
+| Credential database leak | Passwords hashed exclusively with **Argon2id** (`argon2-cffi`); raw session tokens hashed with SHA-256 before DB persistence | `test_core_and_engines.py`, `test_api_security_and_workflows.py` |
+| Cross-Site Request Forgery (CSRF) | Cookie-authenticated `POST`/`PATCH`/`PUT`/`DELETE` requests require matching constant-time `X-CSRF-Token` header (`403` on mismatch/omission) | `test_api_security_and_workflows.py` |
+| Brute-force login attacks | Sliding-window per-IP + per-account rate limiter (`429 Too Many Requests`) + audit event logging | `test_api_security_and_workflows.py` |
+| Cross-workspace data leakage (IDOR) | Every query filters by authenticated `workspace_id`; cross-workspace IDs return `404`/`403` | `test_api_security_and_workflows.py` |
+| Privilege escalation across roles | Server-side `require_permission(...)` dependencies enforce `Administrator`, `Security Analyst`, and `Viewer` permissions | `test_admin_and_lifecycle.py`, `live-fullstack-workflow.test.tsx` |
+| Insecure production deployment | `Settings` validator raises startup error if `environment == "production"` with default/short `SECRET_KEY` or `SESSION_COOKIE_SECURE=False` | `test_core_and_engines.py` |
+| Secret leakage in uploaded logs | Recursive key/pattern redaction (`aws_secret_access_key`, `sessionToken`, `password`, bearer tokens) prior to DB persistence and structured logging | `test_core_and_engines.py` |
+| Mutating AWS API calls | Hardcoded `ALLOWED_AWS_READONLY_OPERATIONS` frozenset in `AWSReadOnlyConnector`; any non-allowlisted service/operation raises `DisallowedAWSOperationError` before network dispatch, and AWS credentials are never stored in CloudSentinel | `test_core_and_engines.py` |
+| CSV formula injection in exports | Leading `=`, `+`, `-`, `@`, `\t`, `\r` characters prefixed safely in `render_investigation_csv` | `service.py` |
+| Browser XSS / Clickjacking | Middleware sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` | `test_api_security_and_workflows.py` |
