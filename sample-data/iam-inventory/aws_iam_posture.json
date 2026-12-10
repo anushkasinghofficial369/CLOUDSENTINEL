@@ -1,0 +1,298 @@
+{
+  "_syntheticNotice": "SYNTHETIC_DEMO_DATASET: Fictional AWS account 111122223333 IAM posture snapshot for CloudSentinel attack-path and least-privilege evaluation.",
+  "schemaVersion": "cloudsentinel.iam/v2",
+  "accountId": "111122223333",
+  "entities": [
+    {
+      "type": "user",
+      "name": "alice.chen",
+      "arn": "arn:aws:iam::111122223333:user/alice.chen",
+      "mfaEnabled": true,
+      "activeAccessKeys": 1,
+      "lastUsedAt": "2026-12-08T08:14:30Z",
+      "policies": []
+    },
+    {
+      "type": "user",
+      "name": "marcus.vance",
+      "arn": "arn:aws:iam::111122223333:user/marcus.vance",
+      "mfaEnabled": false,
+      "activeAccessKeys": 1,
+      "lastUsedAt": "2026-12-08T11:12:05Z",
+      "policies": [
+        "arn:aws:iam::111122223333:policy/DeveloperRoleAssumptionPolicy"
+      ]
+    },
+    {
+      "type": "user",
+      "name": "ci-deployer",
+      "arn": "arn:aws:iam::111122223333:user/ci-deployer",
+      "mfaEnabled": false,
+      "activeAccessKeys": 2,
+      "lastUsedAt": "2026-12-08T11:10:50Z",
+      "policies": [
+        "arn:aws:iam::111122223333:policy/CIProvisioningPolicy"
+      ]
+    },
+    {
+      "type": "user",
+      "name": "dormant-ops-admin",
+      "arn": "arn:aws:iam::111122223333:user/dormant-ops-admin",
+      "mfaEnabled": true,
+      "activeAccessKeys": 1,
+      "lastUsedAt": "2026-04-12T10:00:00Z",
+      "policies": [
+        "arn:aws:iam::aws:policy/AdministratorAccess"
+      ]
+    },
+    {
+      "type": "group",
+      "name": "PlatformEngineers",
+      "arn": "arn:aws:iam::111122223333:group/PlatformEngineers",
+      "members": [
+        "arn:aws:iam::111122223333:user/alice.chen"
+      ],
+      "policies": [
+        "arn:aws:iam::111122223333:policy/ScopedTelemetryReadPolicy"
+      ]
+    },
+    {
+      "type": "role",
+      "name": "TelemetryReadOnlyRole",
+      "arn": "arn:aws:iam::111122223333:role/TelemetryReadOnlyRole",
+      "policies": [
+        "arn:aws:iam::111122223333:policy/ScopedTelemetryReadPolicy"
+      ],
+      "trustPolicy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice.chen"
+            },
+            "Action": "sts:AssumeRole",
+            "Condition": {
+              "Bool": {
+                "aws:MultiFactorAuthPresent": "true"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "role",
+      "name": "ProdCustomerVaultAdminRole",
+      "arn": "arn:aws:iam::111122223333:role/ProdCustomerVaultAdminRole",
+      "policies": [
+        "arn:aws:iam::aws:policy/AdministratorAccess",
+        "arn:aws:iam::111122223333:policy/VaultDataAccessPolicy"
+      ],
+      "trustPolicy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:root",
+                "arn:aws:iam::999988887777:root"
+              ]
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    },
+    {
+      "type": "role",
+      "name": "SandboxedDeveloperRole",
+      "arn": "arn:aws:iam::111122223333:role/SandboxedDeveloperRole",
+      "permissionsBoundary": "arn:aws:iam::111122223333:policy/DeveloperBoundaryPolicy",
+      "policies": [
+        "arn:aws:iam::111122223333:policy/RestrictedS3WithExplicitDeny"
+      ],
+      "trustPolicy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice.chen"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  ],
+  "policies": [
+    {
+      "name": "AdministratorAccess",
+      "arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+      "defaultVersionId": "v1",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "FullAdmin",
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CIProvisioningPolicy",
+      "arn": "arn:aws:iam::111122223333:policy/CIProvisioningPolicy",
+      "defaultVersionId": "v3",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "CICDRoleManagement",
+            "Effect": "Allow",
+            "Action": [
+              "iam:AttachRolePolicy",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PassRole",
+              "sts:AssumeRole"
+            ],
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeveloperRoleAssumptionPolicy",
+      "arn": "arn:aws:iam::111122223333:policy/DeveloperRoleAssumptionPolicy",
+      "defaultVersionId": "v2",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "AllowAssumeAnyAccountRole",
+            "Effect": "Allow",
+            "Action": [
+              "sts:AssumeRole",
+              "iam:CreateAccessKey"
+            ],
+            "Resource": "arn:aws:iam::111122223333:*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VaultDataAccessPolicy",
+      "arn": "arn:aws:iam::111122223333:policy/VaultDataAccessPolicy",
+      "defaultVersionId": "v1",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "VaultS3AndKMS",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:PutBucketPolicy",
+              "kms:Decrypt"
+            ],
+            "Resource": [
+              "arn:aws:s3:::prod-customer-pii-vault-111122223333",
+              "arn:aws:s3:::prod-customer-pii-vault-111122223333/*",
+              "arn:aws:kms:us-east-1:111122223333:key/mrk-vault-master-001"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ScopedTelemetryReadPolicy",
+      "arn": "arn:aws:iam::111122223333:policy/ScopedTelemetryReadPolicy",
+      "defaultVersionId": "v1",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "MetricsReadOnly",
+            "Effect": "Allow",
+            "Action": [
+              "cloudwatch:GetMetricData",
+              "ec2:DescribeInstances"
+            ],
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DeveloperBoundaryPolicy",
+      "arn": "arn:aws:iam::111122223333:policy/DeveloperBoundaryPolicy",
+      "defaultVersionId": "v1",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "BoundToS3Sandbox",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:ListBucket"
+            ],
+            "Resource": "arn:aws:s3:::dev-sandbox-*/*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RestrictedS3WithExplicitDeny",
+      "arn": "arn:aws:iam::111122223333:policy/RestrictedS3WithExplicitDeny",
+      "defaultVersionId": "v1",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "AllowAllS3",
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          },
+          {
+            "Sid": "ExplicitlyDenyCustomerVault",
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": [
+              "arn:aws:s3:::prod-customer-pii-vault-111122223333",
+              "arn:aws:s3:::prod-customer-pii-vault-111122223333/*"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "sensitiveResources": [
+    {
+      "type": "s3_bucket",
+      "name": "prod-customer-pii-vault",
+      "arn": "arn:aws:s3:::prod-customer-pii-vault-111122223333/*",
+      "sensitivity": "critical",
+      "classification": "Restricted Customer PII"
+    },
+    {
+      "type": "kms_key",
+      "name": "mrk-vault-master-001",
+      "arn": "arn:aws:kms:us-east-1:111122223333:key/mrk-vault-master-001",
+      "sensitivity": "critical",
+      "classification": "Production Encryption Root Key"
+    },
+    {
+      "type": "rds_cluster",
+      "name": "prod-billing-ledger-aurora",
+      "arn": "arn:aws:rds:us-east-1:111122223333:cluster:prod-billing-ledger",
+      "sensitivity": "high",
+      "classification": "Financial Records"
+    }
+  ]
+}

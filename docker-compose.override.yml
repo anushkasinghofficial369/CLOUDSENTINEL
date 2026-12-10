@@ -1,0 +1,13 @@
+# Developer conveniences layered on top of docker-compose.yml:
+#   docker compose up --build
+# Auto-migrates, seeds the synthetic demo dataset on first boot, and exposes the
+# API to the container network so the Next.js console can proxy /api/v1 to it.
+services:
+  backend:
+    environment:
+      CLOUDSENTINEL_SEED_DEMO_ON_STARTUP: "true"
+      CLOUDSENTINEL_LOG_LEVEL: INFO
+
+  frontend:
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
