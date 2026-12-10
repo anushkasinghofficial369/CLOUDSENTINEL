@@ -1,0 +1,44 @@
+name: "Bug Report"
+description: "Report a reproducible defect in the backend API, normalizer, IAM evaluator, attack graph, or web console"
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security Notice**: If this bug is a security vulnerability (e.g., RBAC bypass, workspace-isolation leak, CSRF/XSS, secret exposure), **stop here** and report it privately via [`SECURITY.md`](../../SECURITY.md). Never include real AWS credentials or customer telemetry.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - "Backend API / Auth / RBAC (backend/app/api)"
+        - "Ingestion & OCSF v1.1.0 Normalizer"
+        - "YAML Detection Engine & Risk Scorer"
+        - "Bounded IAM Evaluator & Attack-Path Graph"
+        - "Read-Only AWS Boto3 Connector"
+        - "Frontend Security Console (Next.js / React Flow)"
+        - "Docker / Terraform / CI Pipeline"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps (Synthetic Data Only)
+      placeholder: |
+        1. Start stack via ./scripts/bootstrap_demo.sh
+        2. Upload synthetic payload ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit SHA & Runtime Environment
+      placeholder: "Commit SHA, OS, Python 3.11 / Node 22 / Docker Compose"

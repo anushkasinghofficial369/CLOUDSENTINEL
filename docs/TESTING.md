@@ -14,7 +14,7 @@ cd backend
 
 Test modules:
 - `tests/unit/test_core_and_engines.py` — Argon2id hashing, production fail-closed settings validation, secret redaction, CloudTrail/OCSF normalization, missing-MFA `unknown` handling, bounded IAM policy evaluator (`Deny > Allow`, `NotAction`, `Condition` subset), composite risk scorer, and AWS read-only allowlist rejection (`DisallowedAWSOperationError`).
-- `tests/integration/test_detection_catalogue.py` — Positive, negative, threshold-window, and duplicate-suppression tests across all 10 YAML detection rules (`CS-AWS-CT-001` through `CS-AWS-IAM-010`), plus false-positive check against `sample-data/normal/cloudtrail_baseline.json`.
+- `tests/integration/test_detection_catalogue.py` — Positive, negative, threshold-window, and duplicate-suppression tests across all 10 YAML detection rules (`CS-AUTH-001` through `CS-IAM-010`), plus false-positive check against `sample-data/normal/cloudtrail_baseline.json`.
 - `tests/api/test_api_security_and_workflows.py` — Session login/logout, CSRF enforcement (`403` without `X-CSRF-Token`), login rate limiting (`429`), strict cross-workspace isolation (`Workspace A` vs `Workspace B`), RBAC `Viewer` write rejection (`403`), malformed JSONL partial error tracking, attack-path graph generation, and JSON/CSV report export.
 - `tests/api/test_admin_and_lifecycle.py` — Initial bootstrap (`409` on repeat), member creation/role changes/self-demotion protection, retention policy & purge, rule enable/disable & manual scan, responder assignment, STS verification, and operational health endpoints.
 

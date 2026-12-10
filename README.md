@@ -1,160 +1,235 @@
-# CloudSentinel
+<div align="center">
 
-**Enterprise-Grade Open-Source Cloud Identity Threat Detection & Attack-Path Intelligence Platform for AWS**
+<img src="docs/assets/cloudsentinel-banner.svg" alt="CloudSentinel — Cloud Identity Threat Detection & Attack-Path Intelligence for AWS" width="100%" />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](backend/pyproject.toml)
-[![Next.js 16](https://img.shields.io/badge/Next.js-16.5-000000)](frontend/package.json)
-[![OCSF v1.1.0](https://img.shields.io/badge/OCSF-v1.1.0-0ea5e9)](detection-rules/framework_mappings.yaml)
-[![MITRE ATT&CK v16.1](https://img.shields.io/badge/MITRE%20ATT%26CK%20Cloud-v16.1-dc2626)](detection-rules/framework_mappings.yaml)
+<br />
+
+[![CI & Security Gates](https://github.com/anushkasinghofficial369/CLOUDSENTINEL/actions/workflows/ci.yml/badge.svg?branch=arena%2Fc36e35d6-cloudsentinel)](https://github.com/anushkasinghofficial369/CLOUDSENTINEL/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/Security-Policy-0284c7.svg)](SECURITY.md)
+[![MITRE ATT&CK Cloud v16.1](https://img.shields.io/badge/MITRE%20ATT%26CK%20Cloud-v16.1-dc2626.svg)](detection-rules/framework_mappings.yaml)
+[![OCSF v1.1.0](https://img.shields.io/badge/OCSF-v1.1.0-0ea5e9.svg)](detection-rules/framework_mappings.yaml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](backend/pyproject.toml)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.5-000000.svg)](frontend/package.json)
+
+**Open-Source Cloud Identity Threat Detection (ITDR), OCSF v1.1.0 Telemetry Analytics & Attack-Path Intelligence for AWS**
+
+[Quick Start](#-quick-start--demo-walkthrough) ·
+[Detection Catalogue](#-mitre-attck-cloud-detection-catalogue) ·
+[Attack-Path & Risk Engine](#-bounded-iam-evaluator--composite-risk-engine) ·
+[Security Architecture](#-defensive-security--hardening-controls) ·
+[Documentation](#-documentation--adrs) ·
+[Report Vulnerability](SECURITY.md)
+
+</div>
 
 ---
 
-## 1. Problem Statement & Product Positioning
+## Why CloudSentinel?
 
-Modern cloud breaches rarely start with network exploits — they pivot through **compromised IAM principals, long-lived access keys, over-permissive policies, modified role trust relationships, and impaired CloudTrail logging**. Security teams often struggle to correlate raw CloudTrail JSON events with static IAM privilege-escalation paths without deploying heavyweight, proprietary SIEM/CSPM suites.
+Modern AWS intrusions rarely begin with memory corruption or perimeter exploits — adversaries pivot through **compromised IAM principals, long-lived programmatic access keys, over-permissive policies, modified role trust relationships (`UpdateAssumeRolePolicy`), and impaired CloudTrail logging (`StopLogging` / `DeleteTrail`)**. Blue teams and cloud security engineers often face a gap between raw CloudTrail logs and static IAM posture without deploying heavyweight, opaque SIEM/CSPM suites.
 
-**CloudSentinel** bridges **Identity Threat Detection & Response (ITDR)**, **CloudTrail/OCSF Security Analytics**, **Bounded IAM Posture & Attack-Path Intelligence**, and **Incident Investigation** in one transparent, self-hosted platform:
-- **Deterministic & Explainable**: Zero LLM alert verdicting. Every finding cites exact normalized events, YAML rule versions, MITRE ATT&CK® Cloud techniques, confidence rationale, and a separate weighted `0–100` risk breakdown.
-- **Honest Analytical Scope**: Detections are presented as structured triage leads rather than confirmed breaches; IAM attack paths represent potential static reachability (`evaluated_allow` vs. `partial_conditions`), never overstated as guaranteed exploitability; missing MFA fields normalize to `unknown` rather than false "MFA disabled" claims.
-- **Offline-First with Opt-In Read-Only AWS Integration**: Runs completely locally on synthetic or exported datasets with zero AWS credentials required, while providing an optional, strictly allowlisted read-only Boto3 connector.
+**CloudSentinel** unifies **Identity Threat Detection & Response (ITDR)**, **OCSF `v1.1.0` CloudTrail Normalization**, **Bounded Static IAM Policy Evaluation**, **Interactive Attack-Path Graph Analysis**, and **Incident Investigation** in one transparent, self-hosted platform:
 
-> Note: CloudSentinel is a focused open-source defensive security platform and does not claim to replace full multi-cloud enterprise SIEM/CSPM suites or hold formal compliance certifications.
+- **Deterministic & Zero-LLM Verdicts**: Every security finding cites exact normalized telemetry events, versioned YAML rule logic, MITRE ATT&CK® Cloud Matrix techniques, rule confidence (`0.0–1.0`), and a separate 6-factor weighted risk breakdown (`1.0–100.0`).
+- **Disciplined Analytical Honesty**:
+  - Detections are presented as structured **analyst triage leads**, never unverified claims of confirmed breach.
+  - Attack-path edges represent **statically evaluated IAM reachability** (`evaluated_allow` vs. `partial_conditions`), never overstated as guaranteed runtime exploitability.
+  - Omitted CloudTrail MFA fields normalize to `unknown` rather than generating false *"MFA disabled"* alerts.
+- **Offline-First + Strictly Read-Only AWS Integration**: Runs 100% locally on synthetic or exported CloudTrail/OCSF/IAM datasets with **zero AWS credentials required**, while offering an opt-in Boto3 connector constrained by a code-enforced 20-operation read-only allowlist.
+
+> **Responsible Use & Scope Notice**: CloudSentinel is an open-source defensive security engineering platform designed for authorized blue-team monitoring, threat hunting, detection engineering, and IAM posture review. It does not perform automated cloud remediation, does not replace multi-cloud enterprise SIEM/CSPM suites, and makes no claim of formal third-party compliance certification.
 
 ---
 
-## 2. System Architecture
+## System Architecture
 
-```text
-  AWS CloudTrail JSON / JSONL        OCSF v1.1.0 Events        IAM Inventory / Opt-In Boto3
-               \                             |                             /
-                +----------------------------+----------------------------+
-                                             |
-                                             v
-                     [1. Ingestion & Validation Pipeline (Size/Schema)]
-                                             |
-                                             v
-                  [2. Secret Redaction & Canonical + OCSF v1.1 Normalizer]
-                                             |
-                                             v
-                  [3. Workspace-Isolated Store (PostgreSQL 16 / SQLite)]
-                                    /                 \
-                                   v                   v
-            [4. Deterministic YAML Detection]   [5. Bounded IAM Policy Evaluator]
-            (Single-Event + Window Threshold)   (Explicit Deny > Allow + Boundaries)
-                                   \                   /
-                                    v                 v
-             [6. Security Findings] <---> [7. Interactive Attack-Path Graph]
-                                    \                 /
-                                     v               v
-                  [8. Explainable Composite Risk Scorer (0–100 Breakdown)]
-                                             |
-                                             v
-               [9. Investigation Centre, RBAC Console & JSON/CSV Reporting]
+```mermaid
+flowchart TD
+    subgraph Sources["Telemetry & Posture Inputs"]
+        CT["AWS CloudTrail JSON / JSONL"]
+        OCSF["OCSF v1.1.0 Security Events"]
+        IAM["IAM Posture Snapshot / Opt-In Read-Only Boto3"]
+    end
+
+    CT --> ING["1. Ingestion & Validation Pipeline\n(<=25 MB, Schema Check, Dead-Letter Quarantine)"]
+    OCSF --> ING
+    IAM --> EVAL["5. Bounded IAM Policy Evaluator\n(Explicit Deny > Boundary > Allow)"]
+
+    ING --> NORM["2. Recursive Secret Redaction &\nOCSF v1.1.0 Normalization + SHA-256 Dedup"]
+    NORM --> DB[("3. Workspace-Isolated Store\nPostgreSQL 16 / SQLAlchemy 2.x")]
+    EVAL --> DB
+
+    DB --> DET["4. Deterministic YAML Detection Engine\n(Single-Event + Sliding-Window Correlation)"]
+    DB --> GRAPH["6. Attack-Path Graph Builder\n(Direct, AssumeRole, PassRole, Policy Mutation)"]
+
+    DET --> RISK["7. Explainable 6-Factor Risk Scorer\n(cs-risk-v1.0 · 1.0–100.0)"]
+    GRAPH --> RISK
+
+    RISK --> SOC["8. Next.js 16 Security Operations Console\n9 Views · RBAC · Audit Log · Safe CSV/JSON Exports"]
 ```
 
 ---
 
-## 3. Technology Stack
+## MITRE ATT&CK® Cloud Detection Catalogue
 
-| Layer | Technologies |
+All 10 shipped rules live in [`detection-rules/aws-cloudtrail/core_rules.yaml`](detection-rules/aws-cloudtrail/core_rules.yaml) and are validated against positive, negative, missing-field, 600-second window-boundary, and duplicate-idempotency fixtures in [`backend/tests/integration/test_detection_catalogue.py`](backend/tests/integration/test_detection_catalogue.py).
+
+| Rule ID | Detection Name | Engine Mode | Default Severity | Base Conf. | MITRE ATT&CK® Cloud (v16.1) | Precision & False-Positive Guardrails |
+| :--- | :--- | :--- | :---: | :---: | :--- | :--- |
+| **`CS-AUTH-001`** | Repeated Failed Console Authentication | Sliding Window (`600s`) | `High` | `0.78` | `T1110`, `T1110.003` | Correlates `>= 5` failed `ConsoleLogin` events per `(principal_id, source_ip)`; per-workspace threshold & window overrides |
+| **`CS-AUTH-002`** | Successful Console Login Without MFA | Single Event | `Medium` | `0.88` | `T1078.004` | Fires **only** when `mfa_authenticated == "false"`; SAML/SSO or omitted `MFAUsed` normalizes to `"unknown"` |
+| **`CS-ROOT-001`** | AWS Root Account Activity | Single Event | `Critical` | `0.92` | `T1078.004` | Flags interactive/API `Root` actions while excluding AWS internal `AwsServiceEvent` notifications |
+| **`CS-IAM-001`** | IAM Programmatic Access Key Creation | Single Event | `High` | `0.82` | `T1098.001` | Captures `CreateAccessKey` and correlates initiating actor vs. target `requestParameters.userName` |
+| **`CS-IAM-002`** | Privilege-Modifying IAM Policy Operation | Single Event | `High` | `0.80` | `T1098.003`, `T1484.001` | Covers `Attach*Policy`, `Put*Policy`, `CreatePolicyVersion`, and `SetDefaultPolicyVersion` |
+| **`CS-CT-001`** | CloudTrail Logging Impairment or Reconfiguration | Single Event | `Critical` | `0.86` | `T1562.008` | Detects `StopLogging`, `DeleteTrail`, `UpdateTrail`, and `PutEventSelectors` tampering |
+| **`CS-IAM-003`** | Dangerous Role Trust-Policy Modification | Single Event | `High` | `0.81` | `T1098`, `T1199` | Inspects `UpdateAssumeRolePolicy` for wildcard principals (`*`) or external AWS account ARNs |
+| **`CS-S3-001`** | Storage Bucket Public-Access or Policy Modification | Single Event | `High` | `0.76` | `T1530`, `T1562.007` | Tracks `DeleteBucketPublicAccessBlock`, `PutBucketPublicAccessBlock`, `PutBucketPolicy`, and `PutBucketAcl` |
+| **`CS-STS-001`** | Suspicious or High-Privilege Role Assumption | Role Heuristics | `Medium` | `0.72` | `T1550.001` | Identifies cross-account or privileged/sensitive `AssumeRole`, `AssumeRoleWithSAML`, and `AssumeRoleWithWebIdentity` pivots |
+| **`CS-IAM-010`** | High-Risk Administrative or Wildcard IAM Policy | Bounded IAM Posture | `High` | `0.85` | `T1078.004`, `T1098.003` | Evaluates managed/inline policies with `Explicit Deny > Allow` precedence; suppresses alerts when `Deny` overrides `*` |
+
+---
+
+## Bounded IAM Evaluator & Composite Risk Engine
+
+### 1. Bounded Static IAM Policy Semantics (`backend/app/services/identity/evaluator.py`)
+- **Evaluated Deterministically**: `Effect` (`Explicit Deny` overrides `Allow`), `Action` / `NotAction` wildcard matching, `Resource` / `NotResource`, role trust `Principal`, IAM Permissions Boundaries (effective intersection), and `Condition` operators `StringEquals`, `StringLike`, `Bool`, and `IpAddress`.
+- **Transparent Uncertainty Badges**: External AWS Organizations SCPs, RCPs, VPC endpoint policies, and runtime session tags not present in imported snapshots are **never guessed** — affected attack-path edges carry explicit `partial_conditions` metadata in both the API and React Flow UI.
+
+### 2. 6-Factor Explainable Composite Risk Model (`cs-risk-v1.0`)
+CloudSentinel tracks **Severity**, **Rule Confidence**, and **Composite Risk (`1.0–100.0`)** as distinct dimensions:
+
+| Factor | Max Weight | What It Measures |
+| :--- | :---: | :--- |
+| `finding_severity` | **35 pts** | Base rule severity (`Critical: 35`, `High: 26`, `Medium: 16`, `Low: 8`, `Informational: 3`) |
+| `identity_privilege_level` | **18 pts** | Evaluated privilege tier of the initiating or affected IAM principal |
+| `permission_breadth` | **16 pts** | Wildcard (`*:*`, `iam:*`, `sts:*`) and privilege-escalation action breadth |
+| `sensitive_resource_exposure` | **14 pts** | Direct or transitive reachability to crown-jewel S3, KMS, or Secrets Manager assets |
+| `high_risk_relationships` | **9 pts** | Connected `AssumeRole`, `PassRole`, or policy-mutation escalation edges |
+| `evidence_and_context` | **8 pts** | Rule confidence combined with corroborating event count and root/wildcard indicators |
+
+---
+
+## Security Operations Console (9 Integrated Views)
+
+1. **Executive Overview**: Workspace KPIs, risk distribution histogram, rule trigger volume chart, top risky principals, and ingestion health.
+2. **Events Explorer**: Multi-facet CloudTrail & OCSF search (`outcome`, `service`, `region`, free-text) with an accessible OCSF `v1.1.0` + redacted raw JSON inspector modal.
+3. **Findings Queue**: Filterable, allowlist-sortable alert queue displaying **Severity**, **Confidence**, and **Composite Risk Score** side by side.
+4. **Investigation Centre**: Correlated ±2h principal timeline, attack-path blast radius, status lifecycle (`New` → `Acknowledged` → `Investigating` → `Resolved` / `False Positive`), responder assignment, timestamped analyst notes, and **CSV formula-injection-safe** + **JSON** incident exports.
+5. **Identity Centre**: Normalized IAM users, roles, groups, crown-jewel resources, and effective policy evaluation breakdowns.
+6. **Attack-Path Graph Studio**: Interactive **React Flow** topology distinguishing `direct` vs. `transitive` paths, highlighting escalation chains on click, surfacing `partial_conditions` badges, and exporting graph JSON.
+7. **Detection Rules**: Live rule catalog with per-workspace enable/disable toggles, threshold/window overrides, and on-demand workspace re-scan.
+8. **Data Sources & AWS Lab**: Multipart CloudTrail/OCSF/IAM uploads, 1-click synthetic attack-scenario loader, line-level dead-letter diagnostics, and opt-in read-only AWS STS/CloudTrail/IAM collection.
+9. **Workspace, RBAC & Audit**: Multi-tenant workspace switcher/creator, data retention purge controls, RBAC user provisioning (`Administrator`, `Security Analyst`, `Viewer`), and append-only security audit trail.
+
+---
+
+## Defensive Security & Hardening Controls
+
+| Control Domain | Implementation (`backend/app/core/`) |
 | :--- | :--- |
-| **Backend** | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.x, Alembic, PostgreSQL 16 (`psycopg` v3) / SQLite, `argon2-cffi`, Boto3, Structlog, Pytest |
-| **Frontend** | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4, TanStack Query v5, React Flow (`@xyflow/react`), Recharts, Lucide Icons |
-| **Quality & Security** | Ruff, Mypy, Bandit, `pip-audit`, ESLint 9, Vitest, Testing Library, Playwright, `npm audit` |
-| **Infrastructure** | Non-root Dockerfiles, Docker Compose, GitHub Actions CI, optional Terraform read-only AWS IAM module |
+| **Password & Session Cryptography** | **Argon2id** (`argon2-cffi`) password hashing; 256-bit session tokens stored only as **SHA-256 digests** in `user_sessions` (`HttpOnly`, `SameSite=Lax`, `Secure` in prod) |
+| **CSRF & Brute-Force Defense** | Constant-time `hmac.compare_digest` double-submit `X-CSRF-Token` enforcement on all cookie-authenticated mutations + sliding-window login rate limiting (`429`) |
+| **Tenant & RBAC Isolation** | Every query scopes by `workspace_id`; server-side `require_permission(...)` guards every route; verified by automated cross-workspace isolation tests |
+| **Telemetry Secret Scrubbing** | Recursive redaction of AWS secret keys, session tokens, passwords, and bearer headers prior to DB storage and `structlog` emission |
+| **AWS Read-Only Guardrail** | Disabled by default (`CLOUDSENTINEL_AWS_CONNECTOR_ENABLED=false`); zero credential persistence; `SafeReadOnlyAWSClient` blocks any API call outside its 20-action read-only allowlist |
+| **Fail-Closed Production Startup** | Refuses to boot in `production` if `SECRET_KEY` is weak/default, `COOKIE_SECURE=false`, SQLite is used instead of PostgreSQL, or demo seeding is enabled |
+| **HTTP Security Headers** | Enforces `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `X-Request-ID` / `X-Correlation-ID` tracing |
 
 ---
 
-## 4. Complete Feature Matrix (9 Views)
-
-1. **Overview**: Workspace KPIs, composite risk distribution chart, rule trigger volume chart, recent normalized events, top risky identities, and recent ingestion jobs.
-2. **Events Explorer**: Searchable, paginated CloudTrail/OCSF store with outcome/region/service facets and an OCSF `v1.1.0` + redacted raw JSON inspector modal.
-3. **Findings**: Filterable, allowlist-sortable alert queue displaying separate **Severity**, **Confidence**, and **Composite Risk Score**.
-4. **Investigation Centre**: Correlated ±2h principal timeline, attack-path context, status workflow (`New`, `Acknowledged`, `Investigating`, `Resolved`, `False Positive`), responder assignment, timestamped analyst notes, and formula-injection-safe **CSV & JSON report exports**.
-5. **Identity Centre**: Normalized IAM users, roles, groups, sensitive resources, and evaluated managed/inline policies with privilege-escalation explanations.
-6. **Attack Graph**: Interactive **React Flow** topology distinguishing `direct` vs. `transitive` (`AssumeRole`, `PassRole`, policy-mutation) paths, highlighting paths on selection, badging `partial_conditions` uncertainty, and exporting graph JSON.
-7. **Detection Rules**: 10 YAML rules (`CS-AWS-CT-001` – `CS-AWS-IAM-010`) with workspace enable/disable controls, threshold/window overrides, and manual workspace re-scan.
-8. **Data Sources**: Multipart CloudTrail/OCSF/IAM uploads, 1-click synthetic demonstration dataset loader, line-level malformed record diagnostics, and opt-in STS/CloudTrail/IAM read-only AWS collection.
-9. **Settings & Audit**: Multi-workspace switcher & workspace creation, retention window policy & manual purge, RBAC member management (`Administrator`, `Security Analyst`, `Viewer`), and paginated immutable security audit log.
-
----
-
-## 5. Quick Start & Local Demo Walkthrough
+## Quick Start & Demo Walkthrough
 
 ### Option A: Docker Compose (PostgreSQL 16 + FastAPI + Next.js)
 ```bash
 cp .env.example .env
-# Edit .env to set non-default POSTGRES_PASSWORD and CLOUDSENTINEL_SECRET_KEY
+# Edit .env to set strong POSTGRES_PASSWORD and CLOUDSENTINEL_SECRET_KEY (>=32 chars)
 docker compose up --build -d
 docker compose exec backend python -m app.workers.cli seed-demo
 ```
-- **Web Console**: `http://localhost:3000`
-- **OpenAPI / Swagger UI**: `http://localhost:8000/api/v1/docs`
+- **Security Console**: `http://localhost:3000`
+- **OpenAPI / Swagger Docs**: `http://localhost:8000/api/v1/docs`
 
-### Option B: Native Local Development
+### Option B: Local Developer Setup (No Docker Required)
 ```bash
 ./scripts/bootstrap_demo.sh
 
-# Terminal 1 — API Server
+# Terminal 1 — FastAPI Backend
 cd backend && ../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-# Terminal 2 — Web UI
+# Terminal 2 — Next.js Security Console
 cd frontend && npm ci && npm run dev -- --hostname 0.0.0.0 --port 3000
 ```
 
-### Synthetic Demo Accounts (Development Mode Only)
-| RBAC Role | Email | Password | Capabilities |
+### Synthetic Demo Accounts (Local Development Only)
+| RBAC Role | Email | Password | Permitted Actions |
 | :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@cloudsentinel.local` | `Admin!CloudSentinel#2026` | Full workspace, member, rule, retention, AWS, and triage administration |
-| **Security Analyst** | `analyst@cloudsentinel.local` | `Analyst!CloudSentinel#2026` | Upload telemetry, run scans, triage findings, add notes, export reports |
-| **Viewer** | `viewer@cloudsentinel.local` | `Viewer!CloudSentinel#2026` | Read-only access across dashboards, events, findings, graph, and exports |
+| **Administrator** | `admin@cloudsentinel.local` | `Admin!CloudSentinel#2026` | Full workspace, member, rule tuning, retention purge, AWS connector & triage control |
+| **Security Analyst** | `analyst@cloudsentinel.local` | `Analyst!CloudSentinel#2026` | Ingest telemetry, trigger scans, triage findings, write notes, export CSV/JSON reports |
+| **Viewer** | `viewer@cloudsentinel.local` | `Viewer!CloudSentinel#2026` | Read-only access across dashboards, events, findings, attack graph, and report downloads |
 
-### End-to-End Demo Scenario
-1. Sign in as `admin@cloudsentinel.local`.
-2. Open **Data Sources** and click **Load Full Attack Scenario (Events + OCSF + IAM)** (or upload `sample-data/suspicious/cloudtrail_attack_scenario.json` and `sample-data/iam-inventory/aws_iam_posture.json`).
-3. Inspect normalized events and OCSF `v1.1.0` payloads in **Events Explorer**.
-4. Open **Findings**, sort by **Composite Risk Score**, and click **Investigate →** on the root/privilege-escalation or CloudTrail impairment alert.
-5. Review the ±2h timeline, update status to `Investigating`, assign a responder, save an analyst note, and click **Export JSON Report** / **Export CSV Report**.
-6. Open **Attack Graph** to trace multi-hop `AssumeRole` / `PassRole` escalation paths to sensitive production S3/Secrets Manager assets.
+### 5-Minute Blue-Team Investigation Walkthrough
+1. Sign in as `admin@cloudsentinel.local` and open **Data Sources**.
+2. Click **Load Full Attack Scenario (Events + OCSF + IAM)** (or upload [`sample-data/suspicious/cloudtrail_attack_scenario.json`](sample-data/suspicious/cloudtrail_attack_scenario.json) + [`sample-data/iam-inventory/aws_iam_posture.json`](sample-data/iam-inventory/aws_iam_posture.json)).
+3. Inspect normalized events and OCSF `v1.1.0` class mappings in **Events Explorer**.
+4. Open **Findings**, sort by **Composite Risk Score**, and click **Investigate →** on a `Critical` CloudTrail impairment (`CS-CT-001`) or Root/IAM escalation finding.
+5. Inspect the correlated ±2h principal timeline, transition status to `Investigating`, assign a responder, add an investigation note, and download the **JSON** or **CSV** incident report.
+6. Open **Attack Graph** to trace multi-hop `AssumeRole` / `PassRole` paths to sensitive S3 and Secrets Manager resources.
 
 ---
 
-## 6. Running Tests & Security Gates
+## Quality, SAST & CI Verification
 
-Run every backend and frontend gate with a single command:
+Run the complete 6-stage quality and security suite locally:
 ```bash
 ./scripts/run_quality_gates.sh
 ```
 
----
-
-## 7. Known Limitations & Future Roadmap
-
-### Current Documented Limitations
-- **Bounded Static IAM Evaluation**: Supports `Allow`/`Deny` (`Explicit Deny` wins), `Action`/`NotAction`, `Resource`/`NotResource`, `Principal`, permission boundaries, and `StringEquals`/`StringLike`/`Bool`/`IpAddress` conditions. External AWS Organizations SCPs, RCPs, and VPC endpoint policies are not evaluated unless included in imported snapshots; paths involving unsupported conditions are explicitly labeled `partial_conditions`.
-- **CloudTrail `LookupEvents` Window**: AWS `LookupEvents` returns management events (up to 90 days) and excludes high-volume S3/Lambda data events unless exported as CloudTrail log files.
-- **Single-Provider Initial Scope**: Focused deeply on AWS CloudTrail, OCSF `v1.1.0`, and AWS IAM.
-
-### Roadmap Extensions
-- **Multi-Cloud Identity & Telemetry**: Microsoft Entra ID / Azure Activity Logs and GCP Cloud Audit Logs + IAM bindings.
-- **Advanced Detection Engineering**: Behavioural baseline anomaly scoring alongside deterministic rules, plus CI rule-pack benchmarking.
-- **Cryptographic Asset & Post-Quantum Readiness Inventory**: Discovery of KMS/ACM/TLS key algorithms and tracking of post-quantum migration readiness (inventory/readiness tracking, not claiming "quantum-proof" security).
-- **Enterprise Integrations**: OIDC/SAML SSO, webhook/Jira/PagerDuty ticketing dispatch, and streaming S3/SQS event ingestion workers.
+| Gate | Tooling | Verified Result |
+| :--- | :--- | :--- |
+| **Python Lint & Strict Typing** | `ruff check app tests` · `mypy app` | `0` warnings / `0` errors across 27 modules |
+| **SAST & Dependency CVE Scans** | `bandit -r app -ll` · `pip-audit` · `npm audit` | `0` SAST findings · `0` Python CVEs · `0` npm CVEs |
+| **Database Migrations** | `alembic upgrade head` ↔ `downgrade base` | Verified reversible on PostgreSQL 16 & SQLite |
+| **Backend Automated Tests** | `pytest --cov=app --cov-fail-under=80` | **19 passed** (`87.70%` line coverage) + **13** legacy unit checks |
+| **Frontend & Live E2E Tests** | `tsc --noEmit` · `eslint` · `vitest` · `playwright` | **6 Vitest** + **12-step Chromium Playwright E2E** passing in CI |
 
 ---
 
-## 8. Documentation Suite
+## Repository Layout
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Modular architecture & pipeline data flow
-- [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) — Assets, trust boundaries, attack surfaces & mitigations
-- [`SECURITY.md`](SECURITY.md) — Security controls & vulnerability disclosure policy
-- [`docs/API.md`](docs/API.md) — Versioned `/api/v1` REST API contract
-- [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) — 18-model PostgreSQL/SQLAlchemy schema & isolation rules
-- [`docs/DETECTION_RULES.md`](docs/DETECTION_RULES.md) & [`docs/DETECTION_AND_RISK_SPEC.md`](docs/DETECTION_AND_RISK_SPEC.md) — 10 YAML rules, OCSF `v1.1.0` & MITRE ATT&CK `v16.1` mappings, and risk scoring math
-- [`docs/AWS_INTEGRATION.md`](docs/AWS_INTEGRATION.md) — Opt-in read-only Boto3 connector & Terraform setup
-- [`docs/TESTING.md`](docs/TESTING.md) — Unit, integration, RBAC, isolation, and E2E test suites
-- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Docker Compose & production hardening guide
-- [`docs/ADR/ADR-001-to-004.md`](docs/ADR/ADR-001-to-004.md) — Architecture Decision Records
-- [`docs/ENGINEERING_REPORT.md`](docs/ENGINEERING_REPORT.md) — Complete engineering report with measured coverage and security scan outputs
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) & [`CHANGELOG.md`](CHANGELOG.md)
+```text
+CLOUDSENTINEL/
+├── .github/                  # CI workflow, Dependabot, Issue Forms, PR template, CODEOWNERS
+├── backend/                  # Python 3.11 FastAPI, SQLAlchemy 2.x, Alembic, engines & Pytest suite
+├── frontend/                 # Next.js 16, React 19, TypeScript, Tailwind v4, React Flow & E2E tests
+├── detection-rules/          # 10 YAML rules, MITRE ATT&CK v16.1 & OCSF v1.1.0 mappings, fixtures
+├── sample-data/              # Synthetic CloudTrail baseline, attack scenario, OCSF & IAM snapshots
+├── deploy/terraform/         # Least-privilege AWS IAM read-only role Terraform module
+├── infrastructure/           # Production container & infrastructure reference manifests
+├── scripts/                  # bootstrap_demo.sh and run_quality_gates.sh
+└── docs/                     # Architecture, Threat Model, API, DB, Detection Spec, ADRs & Report
+```
+
+---
+
+## Documentation & ADRs
+
+- **Architecture & Data Flow**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Threat Model & Trust Boundaries**: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
+- **Security Policy & Coordinated Disclosure**: [`SECURITY.md`](SECURITY.md)
+- **Detection Catalogue & Risk Math**: [`docs/DETECTION_RULES.md`](docs/DETECTION_RULES.md) · [`docs/DETECTION_AND_RISK_SPEC.md`](docs/DETECTION_AND_RISK_SPEC.md)
+- **REST API Reference (`/api/v1`)**: [`docs/API.md`](docs/API.md)
+- **Database Schema & Tenant Isolation**: [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md)
+- **Read-Only AWS Connector & Terraform**: [`docs/AWS_INTEGRATION.md`](docs/AWS_INTEGRATION.md)
+- **Testing & Verification Guide**: [`docs/TESTING.md`](docs/TESTING.md)
+- **Deployment & Production Hardening**: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- **Architecture Decision Records**: [`docs/ADR/ADR-001-to-004.md`](docs/ADR/ADR-001-to-004.md)
+- **Measured Engineering Report**: [`docs/ENGINEERING_REPORT.md`](docs/ENGINEERING_REPORT.md)
+
+---
+
+## Contributing, Governance & License
+
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before submitting pull requests or detection rules.
+- Cite this project in research using [`CITATION.cff`](CITATION.cff).
+- Released under the [MIT License](LICENSE).

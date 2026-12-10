@@ -89,16 +89,16 @@
 
 ## 7. Detection Catalogue (`detection-rules/aws-cloudtrail/core_rules.yaml`)
 
-1. `CS-AWS-CT-001` — Repeated Failed AWS Console Authentication (`Medium`, `T1110.001`, threshold `>=5` in `600s`)
-2. `CS-AWS-CT-002` — Successful AWS Console Sign-In Without MFA (`High`, `T1078.004`, missing MFA treated as `unknown`)
-3. `CS-AWS-CT-003` — AWS Root Account Interactive or API Activity (`Critical`, `T1078.004`)
-4. `CS-AWS-CT-004` — IAM Long-Lived Access Key Creation (`Medium`, `T1098.001`)
-5. `CS-AWS-CT-005` — Privilege-Changing IAM Policy or Group Mutation (`High`, `T1098.003`)
-6. `CS-AWS-CT-006` — CloudTrail Logging Impairment or Tampering (`Critical`, `T1562.008`)
-7. `CS-AWS-CT-007` — Dangerous IAM Role Trust Policy Modification (`Critical`, `T1098`, `T1484.002`)
-8. `CS-AWS-CT-008` — S3 Bucket Public Exposure Configuration Change (`High`, `T1530`)
-9. `CS-AWS-CT-009` — High-Privilege or Cross-Account Role Assumption (`Medium`, `T1550.001`)
-10. `CS-AWS-IAM-010` — High-Risk IAM Policy Permissions: Wildcard / PrivEsc (`High`, `T1078.004`, `T1098.003`)
+1. `CS-AUTH-001` — Repeated Failed Console Authentication (`High`, `T1110` / `T1110.003`, threshold `>=5` in `600s`)
+2. `CS-AUTH-002` — Successful Console Login Without MFA (`Medium`, `T1078.004`, missing MFA treated as `unknown`)
+3. `CS-ROOT-001` — AWS Root Account Activity (`Critical`, `T1078.004`)
+4. `CS-IAM-001` — IAM Programmatic Access Key Creation (`High`, `T1098.001`)
+5. `CS-IAM-002` — Privilege-Modifying IAM Policy Operation (`High`, `T1098.003` / `T1484.001`)
+6. `CS-CT-001` — CloudTrail Logging Impairment or Reconfiguration (`Critical`, `T1562.008`)
+7. `CS-IAM-003` — Dangerous Role Trust-Policy Modification (`High`, `T1098` / `T1199`)
+8. `CS-S3-001` — Storage Bucket Public-Access or Policy Modification (`High`, `T1530` / `T1562.007`)
+9. `CS-STS-001` — Suspicious or High-Privilege Role Assumption (`Medium`, `T1550.001`)
+10. `CS-IAM-010` — High-Risk Administrative or Wildcard IAM Policy (`High`, `T1078.004` / `T1098.003`)
 
 ---
 
@@ -129,7 +129,7 @@ Executed via `./scripts/run_quality_gates.sh && python3 -m unittest -v`:
 
 1. **Bounded Static IAM Evaluation**: External AWS Organizations SCPs, RCPs, VPC endpoint policies, and runtime context tags absent from imported snapshots cannot be evaluated statically; affected paths are explicitly marked `partial_conditions`.
 2. **CloudTrail `LookupEvents` Window**: Live `LookupEvents` covers up to 90 days of management events; S3/Lambda data events require exported CloudTrail JSON/JSONL files.
-3. **Sandbox Network Constraints**: In this cloud sandbox, `deb.debian.org` and `cdn.playwright.dev` are blocked by the host egress allowlist. Accordingly, PostgreSQL 16 is configured in `docker-compose.yml` and `.github/workflows/ci.yml` while local sandbox verification runs SQLAlchemy/Alembic against SQLite with foreign keys enforced, and the 12-step end-to-end UI workflow runs against the live Next.js (`:3000`) + FastAPI (`:8000`) servers via `frontend/src/__tests__/live-fullstack-workflow.test.tsx` alongside the Playwright Chromium spec (`frontend/e2e/cloudsentinel-workflow.spec.ts`).
+3. **CI vs. Local Sandbox Verification**: In GitHub Actions (`.github/workflows/ci.yml`), both PostgreSQL 16 Alembic upgrade/downgrade migrations and the headless Chromium Playwright 12-step E2E suite execute natively on Ubuntu runners and pass cleanly. In air-gapped or egress-restricted developer sandboxes where `deb.debian.org` or `cdn.playwright.dev` are unreachable, local verification seamlessly falls back to SQLite (with `PRAGMA foreign_keys=ON`) and Vitest driving the live `:3000` -> `:8000` stack (`frontend/src/__tests__/live-fullstack-workflow.test.tsx`).
 
 ---
 

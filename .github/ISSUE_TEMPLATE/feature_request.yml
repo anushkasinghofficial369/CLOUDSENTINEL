@@ -1,0 +1,19 @@
+name: "Feature / Security Capability Request"
+description: "Propose an architectural enhancement, cloud telemetry integration, or analyst investigation workflow"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Defensive Security Problem Statement
+      description: "What analyst workflow, detection gap, or posture visibility problem does this solve?"
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Design & Analytical Boundaries
+      description: "Explain how this preserves CloudSentinel's core guarantees (deterministic explainability, workspace isolation, read-only cloud safety, honest uncertainty labeling)."
+    validations:
+      required: true

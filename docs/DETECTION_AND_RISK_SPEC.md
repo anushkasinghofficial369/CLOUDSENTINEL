@@ -8,24 +8,27 @@
 
 | Rule ID | Name | Type | Default Severity | MITRE ATT&CK | Key Logic & Edge-Case Handling |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CS-AWS-CT-001` | Repeated Failed AWS Console Authentication | `threshold` | Medium | `T1110.001` | `ConsoleLogin` with `outcome == failure`, `>= 5` within `600s` grouped by `principal_id` + `source_ip`. |
-| `CS-AWS-CT-002` | Successful AWS Console Sign-In Without MFA | `single_event` | High | `T1078.004` | Triggers **only** when `ConsoleLogin` succeeds and `mfa_authenticated == "no"`. Missing `MFAUsed` normalizes to `"unknown"` and does **not** trigger false MFA-disabled claims. |
-| `CS-AWS-CT-003` | AWS Root Account Interactive or API Activity | `single_event` | Critical | `T1078.004` | Matches `identity_type == "Root"` excluding benign service-linked background noise. |
-| `CS-AWS-CT-004` | IAM Long-Lived Access Key Creation | `single_event` | Medium | `T1098.001` | Successful `iam:CreateAccessKey`, highlighting cross-principal key creation. |
-| `CS-AWS-CT-005` | Privilege-Changing IAM Policy or Group Mutation | `single_event` | High | `T1098.003` | `AttachUserPolicy`, `AttachRolePolicy`, `AttachGroupPolicy`, `PutUserPolicy`, `PutRolePolicy`, `PutGroupPolicy`, `CreatePolicyVersion`, `SetDefaultPolicyVersion`, `AddUserToGroup`. |
-| `CS-AWS-CT-006` | CloudTrail Logging Impairment or Tampering | `single_event` | Critical | `T1562.008` | `StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors` disabling management events. |
-| `CS-AWS-CT-007` | Dangerous IAM Role Trust Policy Modification | `single_event` | Critical | `T1098`, `T1484.002` | `UpdateAssumeRolePolicy` introducing wildcard principals or external account ARNs without `sts:ExternalId`. |
-| `CS-AWS-CT-008` | S3 Bucket Public Exposure Configuration Change | `single_event` | High | `T1530` | `PutBucketPublicAccessBlock` (disabling blocks), `DeleteBucketPublicAccessBlock`, `PutBucketPolicy`, `PutBucketAcl`. |
-| `CS-AWS-CT-009` | High-Privilege or Cross-Account Role Assumption | `single_event` | Medium | `T1550.001` | `AssumeRole` targeting administrative/privileged role ARNs or external principals. |
-| `CS-AWS-IAM-010` | Static IAM Posture: Administrative Wildcard or Privilege Escalation Grant | `iam_posture` | High | `T1078.004`, `T1098.003` | Inspects IAM policies via bounded evaluator; respects explicit `Deny` precedence over `*:*` `Allow`. |
+| `CS-AUTH-001` | Repeated Failed Console Authentication | `correlation` | High | `T1110`, `T1110.003` | `ConsoleLogin` with `outcome == failure`, `>= 5` within `600s` grouped by `principal_id` + `source_ip`. |
+| `CS-AUTH-002` | Successful Console Login Without MFA | `single_event` | Medium | `T1078.004` | Triggers **only** when `ConsoleLogin` succeeds and `mfa_authenticated == "false"`. Missing `MFAUsed` normalizes to `"unknown"` and does **not** trigger false MFA-disabled claims. |
+| `CS-ROOT-001` | AWS Root Account Activity | `single_event` | Critical | `T1078.004` | Matches `identity_type == "Root"` excluding `AwsServiceEvent` background notifications. |
+| `CS-IAM-001` | IAM Programmatic Access Key Creation | `single_event` | High | `T1098.001` | Successful `CreateAccessKey`, highlighting cross-principal key creation. |
+| `CS-IAM-002` | Privilege-Modifying IAM Policy Operation | `single_event` | High | `T1098.003`, `T1484.001` | `AttachUserPolicy`, `AttachRolePolicy`, `AttachGroupPolicy`, `PutUserPolicy`, `PutRolePolicy`, `PutGroupPolicy`, `CreatePolicyVersion`, `SetDefaultPolicyVersion`. |
+| `CS-CT-001` | CloudTrail Logging Impairment or Reconfiguration | `single_event` | Critical | `T1562.008` | `StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors` disabling or modifying trail coverage. |
+| `CS-IAM-003` | Dangerous Role Trust-Policy Modification | `single_event` | High | `T1098`, `T1199` | `UpdateAssumeRolePolicy` introducing wildcard principals or external account ARNs without `sts:ExternalId`. |
+| `CS-S3-001` | Storage Bucket Public-Access or Policy Modification | `single_event` | High | `T1530`, `T1562.007` | `DeleteBucketPublicAccessBlock`, `DeletePublicAccessBlock`, `PutBucketPublicAccessBlock`, `PutPublicAccessBlock`, `PutBucketPolicy`, `PutBucketAcl`. |
+| `CS-STS-001` | Suspicious or High-Privilege Role Assumption | `custom_role_assumption` | Medium | `T1550.001` | `AssumeRole`, `AssumeRoleWithSAML`, or `AssumeRoleWithWebIdentity` targeting privileged/sensitive roles or external principals. |
+| `CS-IAM-010` | High-Risk Administrative or Wildcard IAM Policy | `iam_policy_analysis` | High | `T1078.004`, `T1098.003` | Inspects IAM policies via bounded evaluator; respects explicit `Deny` precedence over `*:*` `Allow`. |
 
-## 3. Explainable Composite Risk Model (`0–100`)
-CloudSentinel separates **Rule Severity**, **Rule Confidence (`0.0–1.0`)**, and **Composite Risk Score (`0–100`)**:
-1. **Base Rule Severity (`0–35` pts)**: Critical `35`, High `26`, Medium `17`, Low `9`.
-2. **Detection Confidence (`0–20` pts)**: `round(confidence * 20)`.
-3. **Identity Privilege Tier (`0–20` pts)**: Root/Admin `20`, High `14`, Medium `8`, Low/Unknown `4`.
-4. **Blast Radius / Attack-Path Exposure (`0–15` pts)**: Verified reachability to sensitive resources or admin roles.
-5. **Corroborating Multi-Signal Context (`0–10` pts)**: Multiple distinct rule triggers on the same principal within the investigation window.
+## 3. Explainable Composite Risk Model (`cs-risk-v1.0`, Clamped `1.0–100.0`)
+CloudSentinel separates **Rule Severity**, **Rule Confidence (`0.0–1.0`)**, and **Composite Risk Score (`1.0–100.0`)** across 6 deterministic factors (`backend/app/services/risk/scorer.py`):
+1. **`finding_severity` (`max 35.0` pts)**: Critical `35.0`, High `26.0`, Medium `16.0`, Low `8.0`, Informational `3.0`.
+2. **`identity_privilege_level` (`max 18.0` pts)**: Critical `18.0`, High `13.0`, Medium `7.0`, Low `2.0`.
+3. **`permission_breadth` (`max 16.0` pts)**: `round(permission_breadth_score * 16.0, 2)` based on wildcard or privilege-escalation grants.
+4. **`sensitive_resource_exposure` (`max 14.0` pts)**: `min(14.0, sensitive_resource_count * 7.0)` for referenced or reachable crown-jewel assets.
+5. **`high_risk_relationships` (`max 9.0` pts)**: `min(9.0, high_risk_relationship_count * 3.0)` for trust/policy escalation edges.
+6. **`evidence_and_context` (`max 8.0` pts)**: Combines rule confidence (`confidence * 5.0`) with corroborating event count or root/wildcard context (`+ up to 3.0`).
+
+Risk tiers: **Critical** (`>= 80.0`), **High** (`>= 60.0`), **Medium** (`>= 35.0`), **Low** (`< 35.0`).
 
 ## 4. Bounded IAM Policy Evaluator Honesty Contract
 - **Supported**: `Effect` (`Allow` / `Deny` with explicit `Deny` override), `Action`, `NotAction`, `Resource`, `NotResource`, `Principal` (AWS account, role/user ARN, `*`, service), permission boundaries (intersection), and `Condition` operators `StringEquals`, `StringLike`, `Bool` (`aws:MultiFactorAuthPresent`, `sts:ExternalId`), and `IpAddress` (`aws:SourceIp`).

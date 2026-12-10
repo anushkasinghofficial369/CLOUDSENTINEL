@@ -6,18 +6,18 @@ CloudSentinel uses a deterministic, schema-validated YAML rule format (`detectio
 
 ## Initial 10-Rule AWS CloudTrail & IAM Catalogue
 
-| Rule ID | Rule Name | Type | Default Severity | Confidence | MITRE ATT&CK | Summary & Precision Controls |
+| Rule ID | Rule Name | Type | Default Severity | Base Confidence | MITRE ATT&CK | Summary & Precision Controls |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CS-AWS-CT-001` | Repeated Failed AWS Console Authentication | `threshold` | Medium | `0.82` | `T1110.001` | Correlates `>= 5` failed `ConsoleLogin` events within `600s` per `(principal_id, source_ip)`. Configurable per workspace via `threshold_override` and `window_seconds_override`. |
-| `CS-AWS-CT-002` | Successful AWS Console Sign-In Without MFA | `single_event` | High | `0.90` | `T1078.004` | Triggers **only** when `ConsoleLogin` succeeds and `mfa_authenticated == "no"`. Events where `MFAUsed` is omitted normalize to `"unknown"` and are excluded from false "MFA disabled" claims. |
-| `CS-AWS-CT-003` | AWS Root Account Interactive or API Activity | `single_event` | Critical | `0.95` | `T1078.004` | Detects `identity_type == "Root"` operations while recording full source IP, user-agent, and action context. |
-| `CS-AWS-CT-004` | IAM Long-Lived Access Key Creation | `single_event` | Medium | `0.80` | `T1098.001` | Detects `CreateAccessKey` and records both the initiating actor and target IAM `userName`. |
-| `CS-AWS-CT-005` | Privilege-Changing IAM Policy or Group Mutation | `single_event` | High | `0.86` | `T1098.003` | Covers `AttachUserPolicy`, `AttachRolePolicy`, `AttachGroupPolicy`, `PutUserPolicy`, `PutRolePolicy`, `PutGroupPolicy`, `CreatePolicyVersion`, `SetDefaultPolicyVersion`, and `AddUserToGroup`. |
-| `CS-AWS-CT-006` | CloudTrail Logging Impairment or Tampering | `single_event` | Critical | `0.94` | `T1562.008` | Detects `StopLogging`, `DeleteTrail`, `UpdateTrail`, and `PutEventSelectors` disabling management event coverage. Framed as high-priority configuration tampering lead, not proof of breach. |
-| `CS-AWS-CT-007` | Dangerous IAM Role Trust Policy Modification | `single_event` | Critical | `0.91` | `T1098`, `T1484.002` | Inspects `UpdateAssumeRolePolicy` request parameters for wildcard principals (`*`) or cross-account trust additions lacking `sts:ExternalId`. |
-| `CS-AWS-CT-008` | S3 Bucket Public Exposure Configuration Change | `single_event` | High | `0.84` | `T1530` | Detects `DeleteBucketPublicAccessBlock`, `PutBucketPublicAccessBlock` (weakening flags), `PutBucketPolicy`, and `PutBucketAcl`. |
-| `CS-AWS-CT-009` | High-Privilege or Cross-Account Role Assumption | `single_event` | Medium | `0.75` | `T1550.001` | Flags `AssumeRole` calls targeting privileged/admin roles or originating from external principals. |
-| `CS-AWS-IAM-010` | High-Risk IAM Policy Permissions (Wildcard / PrivEsc) | `iam_posture` | High | `0.88` | `T1078.004`, `T1098.003` | Evaluates imported IAM policies with bounded semantics (`Explicit Deny > Allow`), flagging `*:*` admin grants and `iam:PassRole` / `iam:CreatePolicyVersion` escalation combinations. |
+| `CS-AUTH-001` | Repeated Failed Console Authentication | `correlation` | High | `0.78` | `T1110`, `T1110.003` | Correlates `>= 5` failed `ConsoleLogin` events within `600s` per `(principal_id, source_ip)`. Configurable per workspace via `threshold_override` and `window_seconds_override`. |
+| `CS-AUTH-002` | Successful Console Login Without MFA | `single_event` | Medium | `0.88` | `T1078.004` | Triggers **only** when `ConsoleLogin` succeeds and `mfa_authenticated == "false"`. Events where `MFAUsed` is omitted normalize to `"unknown"` and are excluded from false "MFA disabled" claims. |
+| `CS-ROOT-001` | AWS Root Account Activity | `single_event` | Critical | `0.92` | `T1078.004` | Detects `identity_type == "Root"` operations (excluding `AwsServiceEvent`) while recording full source IP, user-agent, and action context. |
+| `CS-IAM-001` | IAM Programmatic Access Key Creation | `single_event` | High | `0.82` | `T1098.001` | Detects `CreateAccessKey` and records both the initiating actor and target IAM `userName`. |
+| `CS-IAM-002` | Privilege-Modifying IAM Policy Operation | `single_event` | High | `0.80` | `T1098.003`, `T1484.001` | Covers `AttachUserPolicy`, `AttachRolePolicy`, `AttachGroupPolicy`, `PutUserPolicy`, `PutRolePolicy`, `PutGroupPolicy`, `CreatePolicyVersion`, and `SetDefaultPolicyVersion`. |
+| `CS-CT-001` | CloudTrail Logging Impairment or Reconfiguration | `single_event` | Critical | `0.86` | `T1562.008` | Detects `StopLogging`, `DeleteTrail`, `UpdateTrail`, and `PutEventSelectors`. Framed as a high-priority configuration tampering lead, not proof of breach. |
+| `CS-IAM-003` | Dangerous Role Trust-Policy Modification | `single_event` | High | `0.81` | `T1098`, `T1199` | Inspects `UpdateAssumeRolePolicy` request parameters for wildcard principals (`*`) or external AWS account ARNs lacking `sts:ExternalId`. |
+| `CS-S3-001` | Storage Bucket Public-Access or Policy Modification | `single_event` | High | `0.76` | `T1530`, `T1562.007` | Detects `DeleteBucketPublicAccessBlock`, `DeletePublicAccessBlock`, `PutBucketPublicAccessBlock`, `PutPublicAccessBlock`, `PutBucketPolicy`, and `PutBucketAcl`. |
+| `CS-STS-001` | Suspicious or High-Privilege Role Assumption | `custom_role_assumption` | Medium | `0.72` | `T1550.001` | Flags `AssumeRole`, `AssumeRoleWithSAML`, and `AssumeRoleWithWebIdentity` targeting privileged/sensitive roles or cross-account principals. |
+| `CS-IAM-010` | High-Risk Administrative or Wildcard IAM Policy | `iam_policy_analysis` | High | `0.85` | `T1078.004`, `T1098.003` | Evaluates imported IAM policies and inline CloudTrail policy mutations with bounded semantics (`Explicit Deny > Allow`), flagging `*` admin grants and `iam:PassRole` / `iam:*` escalation combinations. |
 
 ---
 

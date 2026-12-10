@@ -1,0 +1,11 @@
+# Maintainer ownership for security-critical modules and detection rules
+*                                   @anushkasinghofficial369
+/backend/app/core/security.py       @anushkasinghofficial369
+/backend/app/services/aws/          @anushkasinghofficial369
+/backend/app/services/detection/    @anushkasinghofficial369
+/backend/app/services/identity/     @anushkasinghofficial369
+/detection-rules/                   @anushkasinghofficial369
+/deploy/terraform/                  @anushkasinghofficial369
+/infrastructure/terraform/          @anushkasinghofficial369
+/.github/workflows/                 @anushkasinghofficial369
+/SECURITY.md                        @anushkasinghofficial369
