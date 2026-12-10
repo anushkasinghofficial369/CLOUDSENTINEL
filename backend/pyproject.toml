@@ -6,9 +6,9 @@ build-backend = "setuptools.build_meta"
 name = "cloudsentinel-backend"
 version = "1.0.0"
 description = "CloudSentinel Enterprise Cloud Identity Threat Detection & Attack-Path Intelligence Backend"
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
     "fastapi==0.165.2",
     "uvicorn[standard]==0.56.0",
