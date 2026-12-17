@@ -21,7 +21,7 @@ dependencies = [
     "argon2-cffi==25.1.0",
     "pyyaml==6.0.4",
     "boto3==1.44.20",
-    "botocore==1.44.20",
+    "botocore==1.44.23",
     "structlog==26.1.0",
     "python-multipart==0.0.34",
 ]
